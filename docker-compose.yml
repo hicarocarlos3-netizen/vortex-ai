@@ -1,0 +1,37 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: vortex-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: vortex_ai
+      POSTGRES_USER: vortex
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-vortex_password}
+    volumes:
+      - vortex_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vortex -d vortex_ai"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  vortex-ai:
+    build: .
+    container_name: vortex-ai-bot
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      DB_CLIENT: postgres
+      DATABASE_URL: postgres://vortex:${POSTGRES_PASSWORD:-vortex_password}@postgres:5432/vortex_ai
+    ports:
+      - "${HEALTH_PORT:-3000}:3000"
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+
+volumes:
+  vortex_pgdata:
